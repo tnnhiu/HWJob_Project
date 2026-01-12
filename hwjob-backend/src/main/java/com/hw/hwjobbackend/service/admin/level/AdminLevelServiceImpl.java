@@ -1,0 +1,74 @@
+package com.hw.hwjobbackend.service.admin.level;
+
+import com.hw.hwjobbackend.exception.AppException;
+import com.hw.hwjobbackend.exception.ErrorCode;
+import com.hw.hwjobbackend.service.mapper.level.LevelMapper;
+import com.hw.hwjobbackend.model.dto.request.level.LevelRequest;
+import com.hw.hwjobbackend.model.dto.response.level.LevelResponse;
+import com.hw.hwjobbackend.model.entity.level.Level;
+import com.hw.hwjobbackend.repository.level.LevelRepository;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.Objects;
+
+@Service
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
+@Slf4j
+public class AdminLevelServiceImpl implements AdminLevelService {
+
+    LevelRepository levelRepository;
+    LevelMapper levelMapper;
+
+    @Override
+    public LevelResponse createLevel(LevelRequest request) {
+        validateLevelNameNotExists(request.getName(), null);
+
+        Level level = levelMapper.toLevel(request);
+        level = levelRepository.save(level);
+
+        return levelMapper.toLevelResponse(level);
+    }
+
+    @Override
+    public LevelResponse updateLevel(Long id, LevelRequest request) {
+        Level level = levelRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.LEVEL_NOT_EXISTED));
+
+        validateLevelNameNotExists(request.getName(), id);
+
+        if (hasNoChanges(level, request)) {
+            return levelMapper.toLevelResponse(level);
+        }
+
+        levelMapper.updateLevel(request, level);
+
+        return levelMapper.toLevelResponse(level);
+    }
+
+    @Override
+    public void deleteLevel(Long id) {
+        Level level = levelRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.LEVEL_NOT_EXISTED));
+
+        levelRepository.delete(level);
+    }
+
+    private void validateLevelNameNotExists(String name, Long excludeId) {
+        boolean exists = (excludeId == null)
+                ? levelRepository.existsByNameIgnoreCase(name)
+                : levelRepository.existsByNameIgnoreCaseAndIdNot(name, excludeId);
+
+        if (exists) {
+            throw new AppException(ErrorCode.LEVEL_EXISTED);
+        }
+    }
+
+    private boolean hasNoChanges(Level level, LevelRequest request) {
+        return Objects.equals(level.getName(), request.getName());
+    }
+}
